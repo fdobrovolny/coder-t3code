@@ -5,6 +5,7 @@ umask 077
 
 ARG_WORKDIR=$(printf '%s' '${ARG_WORKDIR}' | base64 -d)
 ARG_WEB_PORT='${ARG_WEB_PORT}'
+ARG_STARTUP_TIMEOUT='${ARG_STARTUP_TIMEOUT}'
 export PATH="$${HOME}/.local/bin:$${PATH}"
 cd "$${ARG_WORKDIR}"
 
@@ -39,7 +40,9 @@ nohup t3 serve --host 127.0.0.1 --port "$${ARG_WEB_PORT}" </dev/null >> "$${SERV
 SERVER_PID=$!
 printf '%s\n' "$${SERVER_PID}" > "$${PID_FILE}"
 
-for _ in {1..60}; do
+# Readiness can be delayed by database migrations on existing workspaces.
+deadline=$((SECONDS + ARG_STARTUP_TIMEOUT))
+while :; do
   if ! kill -0 "$${SERVER_PID}" 2>/dev/null; then
     rm -f "$${PID_FILE}"
     echo "ERROR: T3 Code server exited. Check $${SERVER_LOG}." >&2
@@ -49,10 +52,13 @@ for _ in {1..60}; do
     echo "T3 Code server started. Logs: $${SERVER_LOG}"
     exit 0
   fi
+  if (( SECONDS >= deadline )); then
+    break
+  fi
   sleep 1
 done
 kill "$${SERVER_PID}" 2>/dev/null || true
 wait "$${SERVER_PID}" 2>/dev/null || true
 rm -f "$${PID_FILE}"
-echo "ERROR: T3 Code server did not become ready within 60 seconds. Check $${SERVER_LOG}." >&2
+echo "ERROR: T3 Code server did not become ready within $${ARG_STARTUP_TIMEOUT}s. Check $${SERVER_LOG}." >&2
 exit 1

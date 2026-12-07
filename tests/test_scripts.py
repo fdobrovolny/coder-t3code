@@ -36,6 +36,8 @@ class Scripts(unittest.TestCase):
     def render(self, name, **args):
         if name == 'install':
             args.setdefault('ARG_PAIR_SCRIPT', '')
+        if name == 'start':
+            args.setdefault('ARG_STARTUP_TIMEOUT', '600')
         values = dict(ARG_WORKDIR=base64.b64encode(str(self.workdir).encode()).decode(), **args)
         expr = f'templatefile("{ROOT}/scripts/{name}.sh.tftpl", {json.dumps(values)})'
         result = subprocess.run(['terraform', 'console'], cwd=ROOT, input=f'jsonencode({expr})\n',
@@ -162,6 +164,15 @@ INSTALLER
         result = self.run_script(self.render('start', ARG_WEB_PORT='3773'))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('server exited', result.stderr)
+        self.assertFalse((self.root / '.coder-modules/fdobrovolny/t3code/server.pid').exists())
+
+
+    def test_configured_readiness_timeout(self):
+        self.executable('curl', 'exit 7\n')
+        self.executable('t3', 'exec sleep 30\n')
+        result = self.run_script(self.render('start', ARG_WEB_PORT='3773', ARG_STARTUP_TIMEOUT='1'))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('did not become ready within 1s', result.stderr)
         self.assertFalse((self.root / '.coder-modules/fdobrovolny/t3code/server.pid').exists())
 
 

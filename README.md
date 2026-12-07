@@ -65,6 +65,7 @@ The client must be able to resolve and reach the hostname shown in **T3 Code Pai
 | `agent_id` | required | Coder agent ID |
 | `workdir` | required | Server working directory |
 | `t3code_version` | `latest` | Latest release, updated on startup, or an exact version such as `0.0.42` |
+| `startup_timeout_seconds` | `600` | Time to wait for server readiness, including database migrations |
 | `install_t3code` | `true` | Install T3 Code; set false for a preinstalled `t3` on PATH |
 | `enable_web` | `true` | Start the server and create web and pairing apps |
 | `public_access` | `false` | Allow web UI/backend access without a Coder login; T3 pairing still applies |
@@ -80,7 +81,7 @@ The client must be able to resolve and reach the hostname shown in **T3 Code Pai
 
 The installer uses [T3 Code's official installation script](https://t3.codes/install.sh), which downloads and verifies a standalone release. It installs `t3` under `$HOME/.local/bin` and links it into `CODER_SCRIPT_BIN_DIR` for Coder terminal sessions. T3 Code stores its state under `$HOME/.t3` by default; persist this directory to retain projects and pairing sessions. This module supports one T3 Code instance per workspace user.
 
-The server binds to `127.0.0.1`, starts in the background, and is checked through `/.well-known/t3/environment`. Startup is serialized with `flock`; repeated startup reuses the recorded live server. Startup fails on early process exit or after a 60-second readiness timeout.
+The server binds to `127.0.0.1` and starts in the background. The startup script uses `flock` to serialize starts, reuses the recorded live server, and checks readiness through `/.well-known/t3/environment`. Startup fails if the process exits early or the configured timeout expires.
 
 Scripts and logs live under `$HOME/.coder-modules/fdobrovolny/t3code/`. Server output is in `logs/server.log`, with owner-only permissions because headless startup prints pairing credentials. The `scripts` output exposes ordered `coder exp sync` names for downstream startup dependencies, using [`coder-utils`](https://registry.coder.com/modules/coder/coder-utils).
 

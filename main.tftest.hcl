@@ -22,6 +22,10 @@ run "defaults" {
     condition     = length(module.coder_utils.scripts) == 2
     error_message = "Run install then server startup."
   }
+  assert {
+    condition     = strcontains(local.start_script, "ARG_STARTUP_TIMEOUT='600'")
+    error_message = "Allow ten minutes for the server to become ready by default."
+  }
 }
 
 run "public_access_is_opt_in" {
@@ -44,18 +48,19 @@ run "public_access_is_opt_in" {
 run "custom_configuration" {
   command = plan
   variables {
-    agent_id              = "test-agent"
-    workdir               = "/"
-    web_port              = 8080
-    install_t3code        = false
-    t3code_version        = "0.0.42"
-    web_app_display_name  = "T3 Browser"
-    pair_app_display_name = "Pair Browser"
-    order                 = 10
-    group                 = "AI"
-    icon                  = "/custom.svg"
-    pre_install_script    = "echo before"
-    post_install_script   = "echo after"
+    agent_id                = "test-agent"
+    workdir                 = "/"
+    web_port                = 8080
+    startup_timeout_seconds = 900
+    install_t3code          = false
+    t3code_version          = "0.0.42"
+    web_app_display_name    = "T3 Browser"
+    pair_app_display_name   = "Pair Browser"
+    order                   = 10
+    group                   = "AI"
+    icon                    = "/custom.svg"
+    pre_install_script      = "echo before"
+    post_install_script     = "echo after"
   }
   assert {
     condition     = local.workdir == "/" && coder_app.web[0].url == "http://localhost:8080" && strcontains(coder_app.pair[0].command, "/pair.py\" --port 8080")
@@ -68,6 +73,10 @@ run "custom_configuration" {
   assert {
     condition     = length(module.coder_utils.scripts) == 4 && strcontains(local.install_script, "ARG_INSTALL_T3CODE='false'")
     error_message = "Support custom installation and hooks."
+  }
+  assert {
+    condition     = strcontains(local.start_script, "ARG_STARTUP_TIMEOUT='900'")
+    error_message = "Forward the configured timeout to the startup script."
   }
 }
 

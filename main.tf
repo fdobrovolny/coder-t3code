@@ -80,6 +80,18 @@ variable "web_port" {
   }
 }
 
+variable "startup_timeout_seconds" {
+  description = "How long to wait for the T3 Code server to become ready, including database migrations."
+  type        = number
+  default     = 600
+  nullable    = false
+
+  validation {
+    condition     = var.startup_timeout_seconds >= 1 && floor(var.startup_timeout_seconds) == var.startup_timeout_seconds
+    error_message = "startup_timeout_seconds must be a positive whole number."
+  }
+}
+
 variable "subdomain" {
   description = "Whether the T3 Code web app uses a subdomain. T3 Code requires subdomain mode because it does not support path-prefixed URLs."
   type        = bool
@@ -125,8 +137,9 @@ locals {
     ARG_PAIR_SCRIPT    = var.enable_web ? filebase64("${path.module}/scripts/pair.py") : ""
   })
   start_script = var.enable_web ? templatefile("${path.module}/scripts/start.sh.tftpl", {
-    ARG_WORKDIR  = base64encode(local.workdir)
-    ARG_WEB_PORT = tostring(var.web_port)
+    ARG_WORKDIR         = base64encode(local.workdir)
+    ARG_WEB_PORT        = tostring(var.web_port)
+    ARG_STARTUP_TIMEOUT = tostring(var.startup_timeout_seconds)
   }) : null
 }
 
